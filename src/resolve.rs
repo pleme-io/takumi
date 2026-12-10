@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use sekkei::{OpenApiSpec, all_operations};
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +17,8 @@ pub struct ResolvedOp {
     pub request_body: Option<ResolvedBody>,
     pub response_type: Option<FieldType>,
     pub tags: Vec<String>,
+    #[serde(default)]
+    pub extensions: Extensions,
 }
 
 /// A resolved parameter with typed field.
@@ -41,6 +45,8 @@ pub struct ResolvedSchema {
     pub name: String,
     pub fields: Vec<ResolvedField>,
     pub description: Option<String>,
+    #[serde(default)]
+    pub extensions: Extensions,
 }
 
 /// A named, typed field in a resolved schema.
@@ -50,6 +56,20 @@ pub struct ResolvedField {
     pub field_type: FieldType,
     pub required: bool,
     pub description: Option<String>,
+    #[serde(default)]
+    pub extensions: Extensions,
+}
+
+pub type Extensions = BTreeMap<String, serde_json::Value>;
+
+pub const CARRIED_PREFIX: &str = "x-teom-";
+
+#[must_use]
+pub fn carried(all: &BTreeMap<String, serde_json::Value>) -> Extensions {
+    all.iter()
+        .filter(|(k, _)| k.starts_with(CARRIED_PREFIX))
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect()
 }
 
 /// Complete resolved spec.
@@ -125,6 +145,7 @@ impl ResolvedSpec {
                     request_body: resolve_request_body(spec, op),
                     response_type: resolve_response_type(spec, op),
                     tags: op.tags.clone(),
+                    extensions: carried(&op.extensions),
                 }
             })
             .collect();
@@ -145,6 +166,7 @@ impl ResolvedSpec {
                         ),
                         required: schema.required.contains(field_name),
                         description: field_schema.description.clone(),
+                        extensions: carried(&field_schema.extensions),
                     })
                     .collect();
 
@@ -154,6 +176,7 @@ impl ResolvedSpec {
                         name: name.clone(),
                         fields,
                         description: schema.description.clone(),
+                        extensions: carried(&schema.extensions),
                     },
                 )
             })
@@ -2056,5 +2079,53 @@ components:
             meta_field.field_type,
             FieldType::Map(Box::new(FieldType::String))
         );
+    }
+
+    #[test]
+    fn teom_extensions_are_carried_and_others_are_not() {
+        let yaml = r#"
+info:
+  title: Ext
+  version: "1.0"
+paths:
+  /a:
+    post:
+      operationId: makeA
+      x-teom-family: {family: a, role: create}
+      x-go-name: MakeA
+      responses:
+        "200":
+          description: OK
+components:
+  schemas:
+    A:
+      type: object
+      x-teom-entity: {table: a, tenancy: none, bucket_role: none}
+      x-go-package: p
+      properties:
+        id:
+          type: string
+          x-teom-data: [identity]
+          x-go-name: ID
+        name:
+          type: string
+"#;
+        let spec: OpenApiSpec = serde_norway::from_str(yaml).unwrap();
+        let r = resolve(&spec);
+        let op = &r.operations[0];
+        assert_eq!(op.extensions.keys().collect::<Vec<_>>(), vec!["x-teom-family"]);
+        let a = &r.schemas["A"];
+        assert_eq!(a.extensions.keys().collect::<Vec<_>>(), vec!["x-teom-entity"]);
+        assert_eq!(a.fields[0].extensions["x-teom-data"][0], "identity");
+        assert!(a.fields[1].extensions.is_empty());
+        let json = serde_json::to_value(&r).unwrap();
+        assert_eq!(json["schemas"]["A"]["fields"][1]["extensions"], serde_json::json!({}));
+    }
+
+    #[test]
+    fn json_without_extensions_still_reads() {
+        let v = serde_json::json!({"name": "f", "field_type": "String", "required": false, "description": null});
+        let f: ResolvedField = serde_json::from_value(v).unwrap();
+        assert!(f.extensions.is_empty());
     }
 }

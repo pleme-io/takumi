@@ -133,6 +133,7 @@ mod tests {
             request_body: None,
             response_type: None,
             tags: vec![],
+            extensions: crate::Extensions::new(),
         }
     }
 
