@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "cargo_lock_sha256": "0c362319ab09cef0a3e7d668d2d1e37ad347a1b8f6ded8e1fe873d3ce7986fb5",
+  "cargo_lock_sha256": "d20a2005cc77a3377f046e0ef066cdaaea34e7a65d6de68611db66e8e3d85312",
   "manifest_sha256": {
-    "Cargo.toml": "e6a123663045e3942655e94ac2d605924af9b5907b5fef4d5fd0ffd1aa80982b"
+    "Cargo.toml": "a6fab750d8f133bfdebef6cae4cd7fac2e263a8d935e6cfd921f73fe1c4b5dd3"
   },
   "target_resolves": {
     "base": {
@@ -69,7 +69,7 @@
           "std"
         ]
       },
-      "pleme-io-takumi-0.1.6": {
+      "pleme-io-takumi-0.1.7": {
         "runtime_dependencies": [
           {
             "name": "indexmap",
@@ -555,7 +555,7 @@
     "memchr-2.8.3": {
       "edition": "2021"
     },
-    "pleme-io-takumi-0.1.6": {
+    "pleme-io-takumi-0.1.7": {
       "edition": "2024",
       "lib_target": {
         "name": "pleme_io_takumi",
